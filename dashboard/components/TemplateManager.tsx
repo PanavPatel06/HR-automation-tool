@@ -40,7 +40,7 @@ function renderPreviewHtml(source: string, config: Record<string, unknown>): str
 export function TemplateManager({ templates, roles, config }: { templates: Row[]; roles: string[]; config: Record<string, unknown> }) {
   const { run, busy, result, clear } = useAction();
   const [preview, setPreview] = useState<Row | null>(null);
-  const [brief, setBrief] = useState({ purpose: 'initial outreach to a job applicant', tone: 'warm, professional, concise', job_role: '', notes: '' });
+  const [brief, setBrief] = useState({ name: 'Applicant outreach', purpose: 'initial outreach to a job applicant', tone: 'warm, professional, concise', job_role: '', notes: '' });
   const [attachment, setAttachment] = useState({ attachment_url: '', attachment_name: '' });
 
   useEffect(() => {
@@ -58,6 +58,10 @@ export function TemplateManager({ templates, roles, config }: { templates: Row[]
           activate it. Nothing a model wrote can reach a candidate before you do.
         </p>
         <div className="grid cols-2">
+          <label>
+            <div className="muted" style={{ marginBottom: 4 }}>Template name</div>
+            <input type="text" style={{ width: '100%' }} value={brief.name} maxLength={120} onChange={(e) => setBrief({ ...brief, name: e.target.value })} placeholder="e.g. Backend Engineer — initial outreach" />
+          </label>
           <label>
             <div className="muted" style={{ marginBottom: 4 }}>Purpose</div>
             <input type="text" style={{ width: '100%' }} value={brief.purpose} onChange={(e) => setBrief({ ...brief, purpose: e.target.value })} />
@@ -79,7 +83,7 @@ export function TemplateManager({ templates, roles, config }: { templates: Row[]
           </label>
         </div>
         <div style={{ marginTop: 12 }}>
-          <button className="primary" disabled={busy !== null} onClick={() => run('template-generate', brief)}>
+          <button className="primary" disabled={busy !== null || !brief.name.trim()} onClick={() => run('template-generate', brief)}>
             {busy === 'template-generate' ? 'Generating…' : 'Generate'}
           </button>
         </div>

@@ -61,10 +61,13 @@ export async function POST(req: Request) {
 
   try {
     if (action === 'template-generate') {
+      const templateName = String(body.name ?? '').trim();
       const jobRole = String(body.job_role ?? '').trim();
       const purpose = String(body.purpose ?? 'initial outreach to a job applicant').trim();
       const tone = String(body.tone ?? 'warm, professional, concise').trim();
       const notes = String(body.notes ?? '').trim().slice(0, 500);
+      if (!templateName) return fail(400, 'E-BADREQ', 'Enter a name for this template.');
+      if (templateName.length > 120) return fail(400, 'E-VALIDATION', 'Template names must be 120 characters or fewer.');
 
       const prompt = [
         `Write the body of a recruiting email template for ${jobRole || 'any role'} candidates.`,
@@ -82,7 +85,7 @@ export async function POST(req: Request) {
       // message fragment differs. See renderSkeleton() in lib/template.ts.
       const created = await appendRow('Templates', {
         template_id: `TPL-AI-${Date.now().toString(36).toUpperCase()}`,
-        name: `AI draft — ${jobRole || 'any role'}`,
+        name: templateName,
         job_role: jobRole,
         subject: generated.subject || `Your application for ${jobRole || 'the role'}`,
         html: renderSkeleton(generated.html || DEFAULT_TEMPLATE_BODY),
