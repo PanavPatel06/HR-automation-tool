@@ -6,6 +6,7 @@ import { useAction, ResultBanner } from './useAction';
 import { shortDate } from '../lib/format';
 
 const AI_FIELD = '{{ai_body}}';
+type EditableTemplate = Pick<Row, 'template_id' | 'name' | 'job_role' | 'category' | 'subject' | 'html'>;
 
 function escapePreviewValue(value: unknown): string {
   return String(value ?? '')
@@ -40,12 +41,19 @@ function renderPreviewHtml(source: string, config: Record<string, unknown>): str
 export function TemplateManager({ templates, roles, config }: { templates: Row[]; roles: string[]; config: Record<string, unknown> }) {
   const { run, busy, result, clear } = useAction();
   const [preview, setPreview] = useState<Row | null>(null);
+  const [editing, setEditing] = useState<EditableTemplate | null>(null);
   const [brief, setBrief] = useState({ name: 'Applicant outreach', purpose: 'initial outreach to a job applicant', tone: 'warm, professional, concise', job_role: '', notes: '' });
   const [attachment, setAttachment] = useState({ attachment_url: '', attachment_name: '' });
 
   useEffect(() => {
     if (preview) setAttachment({ attachment_url: preview.attachment_url || '', attachment_name: preview.attachment_name || '' });
   }, [preview]);
+
+  async function saveTemplate() {
+    if (!editing) return;
+    const response = await run('update-template', editing);
+    if (response.ok) setEditing(null);
+  }
 
   return (
     <>
@@ -127,6 +135,17 @@ export function TemplateManager({ templates, roles, config }: { templates: Row[]
                   <td className="muted">{shortDate(t.updated_at)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <button className="ghost sm" onClick={() => setPreview(t)}>Preview</button>
+                    <button className="sm" disabled={busy !== null} onClick={() => {
+                      setPreview(null);
+                      setEditing({
+                        template_id: t.template_id,
+                        name: t.name || '',
+                        job_role: t.job_role || '',
+                        category: t.category || '',
+                        subject: t.subject || '',
+                        html: t.html || '',
+                      });
+                    }}>Edit</button>
                     <button
                       className="sm" disabled={busy !== null}
                       onClick={() => run('set-template-active', { template_id: t.template_id, active: !active })}
@@ -146,6 +165,43 @@ export function TemplateManager({ templates, roles, config }: { templates: Row[]
           </div>
         ) : null}
       </div>
+
+      {editing ? (
+        <div className="panel" style={{ marginTop: 16 }}>
+          <div className="toolbar">
+            <h2 style={{ margin: 0 }}>Edit template</h2>
+            <span className="spacer" />
+            <button className="ghost sm" disabled={busy !== null} onClick={() => setEditing(null)}>Cancel</button>
+          </div>
+          <p className="sub mono">{editing.template_id}</p>
+          <div className="grid cols-2">
+            <label>
+              <div className="muted" style={{ marginBottom: 4 }}>Template name</div>
+              <input type="text" style={{ width: '100%' }} maxLength={120} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+            </label>
+            <label>
+              <div className="muted" style={{ marginBottom: 4 }}>Role (optional)</div>
+              <input type="text" style={{ width: '100%' }} value={editing.job_role} onChange={(e) => setEditing({ ...editing, job_role: e.target.value })} placeholder="Any role" />
+            </label>
+            <label>
+              <div className="muted" style={{ marginBottom: 4 }}>Category (optional)</div>
+              <input type="text" style={{ width: '100%' }} value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value })} placeholder="Any category" />
+            </label>
+            <label>
+              <div className="muted" style={{ marginBottom: 4 }}>Subject</div>
+              <input type="text" style={{ width: '100%' }} value={editing.subject} onChange={(e) => setEditing({ ...editing, subject: e.target.value })} />
+            </label>
+          </div>
+          <label style={{ display: 'block', marginTop: 12 }}>
+            <div className="muted" style={{ marginBottom: 4 }}>HTML body</div>
+            <textarea rows={16} style={{ width: '100%', fontFamily: 'monospace' }} value={editing.html} onChange={(e) => setEditing({ ...editing, html: e.target.value })} />
+          </label>
+          <p className="sub">Keep merge fields such as {'{{first_name}}'}, {'{{job_role}}'}, and {'{{ai_body}}'} exactly as written.</p>
+          <button className="primary" disabled={busy !== null || !editing.name.trim() || !editing.subject.trim() || !editing.html.trim()} onClick={saveTemplate}>
+            {busy === 'update-template' ? 'Saving…' : 'Save changes'}
+          </button>
+        </div>
+      ) : null}
 
       {preview ? (
         <div className="panel" style={{ marginTop: 16 }}>

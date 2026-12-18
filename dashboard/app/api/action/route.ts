@@ -918,6 +918,37 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true, result: { status: 'ok', notes: `${n} applicant(s) set to category ${value ? `"${value}"` : '(none)'}` } });
       }
 
+      case 'update-template': {
+        const templateId = String(body.template_id ?? '').trim();
+        const name = String(body.name ?? '').trim();
+        const jobRole = String(body.job_role ?? '').trim();
+        const category = String(body.category ?? '').trim();
+        const subject = String(body.subject ?? '').trim();
+        const html = String(body.html ?? '').trim();
+        if (!templateId) return fail(400, 'E-BADREQ', 'No template selected.');
+        if (!name) return fail(400, 'E-BADREQ', 'Template name cannot be empty.');
+        if (name.length > 120) return fail(400, 'E-VALIDATION', 'Template names must be 120 characters or fewer.');
+        if (!subject) return fail(400, 'E-VALIDATION', 'Template subject cannot be empty.');
+        if (!html) return fail(400, 'E-VALIDATION', 'Template HTML body cannot be empty.');
+        const structure = validateHtml(html);
+        if (!structure.ok) return fail(400, 'E-VALIDATION', `Template HTML is invalid: ${structure.problems.join(' ')}`);
+
+        const rows = await readTab('Templates');
+        const target = rows.find((r) => r.template_id === templateId);
+        if (!target) return fail(404, 'E-NOTFOUND', `Template ${templateId} does not exist.`);
+        await patchRows('Templates', [{
+          _row: target._row,
+          name,
+          job_role: jobRole,
+          category,
+          subject,
+          html,
+          updated_at: new Date().toISOString(),
+        }]);
+        revalidatePath('/', 'layout');
+        return NextResponse.json({ ok: true, result: { status: 'ok', notes: `"${name}" saved.` } });
+      }
+
       case 'set-template-active': {
         const templateId = String(body.template_id ?? '');
         const active = body.active === true;
